@@ -23,6 +23,7 @@ class CollectionTask extends BaseModel
         'collect_block_number',
         'current_confirmations',
         'required_confirmations',
+        'tx_progress_at',
         'error_message',
         'retry_count',
         'queue_active',
@@ -45,16 +46,18 @@ class CollectionTask extends BaseModel
 
     public static function findPending(int $limit = 20): array
     {
+        $limit = max(1, min(500, $limit));
         return self::query()
             ->whereIn('status', self::PROCESSABLE_STATUSES)
             ->orderBy('id')
-            ->when($limit > 0, fn($query) => $query->limit($limit))
+            ->limit($limit)
             ->get()
             ->toArray();
     }
 
     public static function findAutoProcessable(int $limit = 20, int $maxRetryCount = 3): array
     {
+        $limit = max(1, min(500, $limit));
         $maxRetryCount = max(0, $maxRetryCount);
         return self::query()
             ->whereIn('status', self::PROCESSABLE_STATUSES)
@@ -65,17 +68,27 @@ class CollectionTask extends BaseModel
                             ->where('retry_count', '<', $maxRetryCount);
                     });
             })
+            ->whereNotExists(function ($subQuery) {
+                $subQuery->selectRaw('1')
+                    ->from('task_queue')
+                    ->whereColumn('task_queue.business_id', 'collection_tasks.id')
+                    ->where('task_queue.queue_type', 'collection')
+                    ->where('task_queue.is_invalid', 0);
+            })
             ->orderBy('id')
-            ->when($limit > 0, fn($query) => $query->limit($limit))
+            ->limit($limit)
             ->get()
             ->toArray();
     }
 
-    public static function findManualQueueable(): array
+    public static function findManualQueueable(int $limit = 100, int $afterId = 0): array
     {
+        $limit = max(1, min(500, $limit));
         return self::query()
             ->whereIn('status', self::PROCESSABLE_STATUSES)
+            ->where('id', '>', max(0, $afterId))
             ->orderBy('id')
+            ->limit($limit)
             ->get()
             ->toArray();
     }
@@ -154,7 +167,62 @@ class CollectionTask extends BaseModel
     public static function mark(int $id, string $status, array $extra = []): bool
     {
         $extra['status'] = $status;
+        if (in_array($status, ['gas_funding', 'collecting'], true)) {
+            if (!array_key_exists('tx_progress_at', $extra)) {
+                $extra['tx_progress_at'] = self::now();
+            }
+        } elseif (!array_key_exists('tx_progress_at', $extra)) {
+            $extra['tx_progress_at'] = null;
+        }
         return self::updateById($id, $extra);
+    }
+
+    public static function touchTxProgress(int $id): bool
+    {
+        return self::query()
+            ->where('id', $id)
+            ->whereIn('status', ['gas_funding', 'collecting'])
+            ->update([
+                'tx_progress_at' => self::now(),
+                'updated_at' => self::now(),
+            ]) > 0;
+    }
+
+    public static function staleChainTasks(int $limit, string $cutoff): array
+    {
+        $limit = max(1, min(500, $limit));
+        return self::query()
+            ->where(function ($query) {
+                $query->where(function ($subQuery) {
+                    $subQuery->where('status', 'gas_funding')
+                        ->where('gas_funding_tx_hash', '<>', '');
+                })->orWhere(function ($subQuery) {
+                    $subQuery->where('status', 'collecting')
+                        ->where('collect_tx_hash', '<>', '');
+                });
+            })
+            ->where(function ($query) use ($cutoff) {
+                $query->whereNull('tx_progress_at')
+                    ->orWhere('tx_progress_at', '<', $cutoff);
+            })
+            ->orderBy('id')
+            ->limit($limit)
+            ->get()
+            ->toArray();
+    }
+
+    public static function markStuckManual(int $id, string $message, int $maxRetryCount = 3): bool
+    {
+        return self::query()
+            ->where('id', $id)
+            ->whereIn('status', ['gas_funding', 'collecting'])
+            ->update([
+                'status' => 'manual_required',
+                'retry_count' => max(0, $maxRetryCount),
+                'error_message' => $message,
+                'queue_active' => 0,
+                'updated_at' => self::now(),
+            ]) > 0;
     }
 
     public static function markRetryAttempt(int $id): bool
@@ -172,7 +240,13 @@ class CollectionTask extends BaseModel
 
     public static function markQueueActive(int $id, bool $active): bool
     {
-        return self::updateById($id, ['queue_active' => $active ? 1 : 0]);
+        return self::query()
+            ->where('id', $id)
+            ->where('queue_active', $active ? 0 : 1)
+            ->update([
+                'queue_active' => $active ? 1 : 0,
+                'updated_at' => self::now(),
+            ]) > 0;
     }
 
     public static function resetForManualQueue(int $id): bool
@@ -193,6 +267,7 @@ class CollectionTask extends BaseModel
             $data['gas_funding_tx_hash'] = '';
             $data['collect_tx_hash'] = '';
             $data['current_confirmations'] = 0;
+            $data['tx_progress_at'] = null;
         }
         return self::updateById($id, $data);
     }
@@ -313,6 +388,7 @@ class CollectionTask extends BaseModel
             'actual_gas_used' => (int)$actualGasUsed,
             'actual_gas_price_wei' => $actualGasPriceWei,
             'actual_gas_fee_wei' => $actualGasFeeWei,
+            'tx_progress_at' => self::now(),
         ]);
     }
 

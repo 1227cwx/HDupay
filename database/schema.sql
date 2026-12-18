@@ -283,6 +283,7 @@ CREATE TABLE IF NOT EXISTS `collection_tasks` (
   `collect_block_number` bigint unsigned NOT NULL DEFAULT 0,
   `current_confirmations` int unsigned NOT NULL DEFAULT 0,
   `required_confirmations` int unsigned NOT NULL DEFAULT 0,
+  `tx_progress_at` datetime NULL,
   `error_message` text NULL,
   `retry_count` int unsigned NOT NULL DEFAULT 0,
   `queue_active` tinyint unsigned NOT NULL DEFAULT 0,
@@ -291,6 +292,8 @@ CREATE TABLE IF NOT EXISTS `collection_tasks` (
   `updated_at` datetime NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_status` (`status`),
+  KEY `idx_status_id` (`status`,`id`),
+  KEY `idx_status_tx_progress` (`status`,`tx_progress_at`),
   KEY `idx_queue_active` (`queue_active`),
   KEY `idx_address` (`address_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

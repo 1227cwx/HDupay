@@ -275,6 +275,23 @@ class TaskQueue extends BaseModel
             ]) > 0;
     }
 
+    public static function markFailedByBusiness(string $queueType, int $businessId, string $error = ''): int
+    {
+        return self::query()
+            ->where('queue_type', strtolower(trim($queueType)))
+            ->where('business_id', $businessId)
+            ->where('is_invalid', 0)
+            ->update([
+                'process_status' => 'failed',
+                'is_invalid' => 1,
+                'next_run_at' => null,
+                'locked_at' => null,
+                'locked_by' => '',
+                'last_error' => $error,
+                'updated_at' => self::now(),
+            ]);
+    }
+
     public static function lockedProcessingList(int $limit = 100): array
     {
         return self::query()

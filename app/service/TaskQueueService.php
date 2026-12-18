@@ -13,6 +13,12 @@ use Throwable;
 
 class TaskQueueService
 {
+    private const AUTO_ENQUEUE_BATCH_SIZE = 100;
+    private const MANUAL_ENQUEUE_BATCH_SIZE = 100;
+    private const PROCESS_BATCH_SIZE = 20;
+    private const STALE_RECOVERY_BATCH_SIZE = 100;
+    private const MAX_ERROR_ITEMS = 20;
+
     private int $lastCollectionRunAt = 0;
 
     public function enqueueCollection(int|array $task, string $source = 'auto'): array
@@ -68,10 +74,37 @@ class TaskQueueService
 
     public function enqueueCollectionPending(int $limit = 0, string $source = 'auto'): array
     {
-        $tasks = $source === 'manual'
-            ? CollectionTask::findManualQueueable()
-            : CollectionTask::findAutoProcessable($limit, $this->collectionMaxRetryCount());
-        return $this->enqueueCollectionBatch($tasks, $source, $limit);
+        if ($source === 'manual') {
+            $batchLimit = $limit > 0
+                ? min(self::MANUAL_ENQUEUE_BATCH_SIZE, max(1, $limit))
+                : self::MANUAL_ENQUEUE_BATCH_SIZE;
+            $tasks = CollectionTask::findManualQueueable($batchLimit);
+        } else {
+            $batchLimit = $limit > 0
+                ? min(self::AUTO_ENQUEUE_BATCH_SIZE, max(1, $limit))
+                : self::AUTO_ENQUEUE_BATCH_SIZE;
+            $tasks = CollectionTask::findAutoProcessable($batchLimit, $this->collectionMaxRetryCount());
+        }
+        return $this->enqueueCollectionBatch($tasks, $source, $batchLimit);
+    }
+
+    public function enqueueAllManual(): array
+    {
+        $stats = $this->emptyStats();
+        $afterId = 0;
+        while (true) {
+            $tasks = CollectionTask::findManualQueueable(self::MANUAL_ENQUEUE_BATCH_SIZE, $afterId);
+            if (!$tasks) {
+                break;
+            }
+            $this->mergeStats($stats, $this->enqueueCollectionBatch($tasks, 'manual', 0));
+            $lastTask = $tasks[count($tasks) - 1];
+            $afterId = (int)($lastTask['id'] ?? $afterId);
+            if (count($tasks) < self::MANUAL_ENQUEUE_BATCH_SIZE) {
+                break;
+            }
+        }
+        return $stats;
     }
 
     private function enqueueCollectionBatch(array $tasks, string $source, int $limit = 0): array
@@ -86,17 +119,32 @@ class TaskQueueService
                     $stats['skipped']++;
                     continue;
                 }
-                $stats['items'][] = $this->enqueueCollection($task, $source);
+                $this->enqueueCollection($task, $source);
                 $stats['created']++;
             } catch (Throwable $e) {
                 $stats['failed']++;
-                $stats['errors'][] = [
-                    'id' => (int)($task['id'] ?? 0),
-                    'error' => $e->getMessage(),
-                ];
+                if (count($stats['errors']) < self::MAX_ERROR_ITEMS) {
+                    $stats['errors'][] = [
+                        'id' => (int)($task['id'] ?? 0),
+                        'error' => $e->getMessage(),
+                    ];
+                }
             }
         }
         return $stats;
+    }
+
+    private function mergeStats(array &$target, array $batch): void
+    {
+        foreach (['created', 'skipped', 'failed'] as $key) {
+            $target[$key] = (int)($target[$key] ?? 0) + (int)($batch[$key] ?? 0);
+        }
+        foreach ($batch['errors'] ?? [] as $error) {
+            if (count($target['errors']) >= self::MAX_ERROR_ITEMS) {
+                break;
+            }
+            $target['errors'][] = $error;
+        }
     }
 
     private function shouldSkipCollectionQueue(array $task, string $source): bool
@@ -118,9 +166,11 @@ class TaskQueueService
         return false;
     }
 
-    public function processNext(string $queueType = 'collection'): ?array
+    public function processNext(string $queueType = 'collection', bool $recoverStale = true): ?array
     {
-        $this->recoverStaleProcessingQueues();
+        if ($recoverStale) {
+            $this->recoverStaleProcessingQueues();
+        }
         $workerId = gethostname() . ':' . getmypid();
         $queue = TaskQueue::claimNext('collection', $workerId);
         if (!$queue) {
@@ -252,23 +302,72 @@ class TaskQueueService
         }
     }
 
+    private function recoverStaleActiveTasks(): void
+    {
+        $timeoutMinutes = $this->staleTxTimeoutMinutes();
+        $cutoff = date('Y-m-d H:i:s', time() - $timeoutMinutes * 60);
+        $maxRetryCount = $this->collectionMaxRetryCount();
+        foreach (CollectionTask::staleChainTasks(self::STALE_RECOVERY_BATCH_SIZE, $cutoff) as $task) {
+            $message = sprintf('链上交易超过 %d 分钟未获取到回执，已转人工处理', $timeoutMinutes);
+            if (!CollectionTask::markStuckManual((int)$task['id'], $message, $maxRetryCount)) {
+                continue;
+            }
+            TaskQueue::markFailedByBusiness('collection', (int)$task['id'], $message);
+        }
+    }
+
+    private function enqueueAutoWithLock(): array
+    {
+        $lockPath = runtime_path('collection_enqueue.lock');
+        $handle = @fopen($lockPath, 'c');
+        if (!$handle) {
+            return $this->enqueueCollectionPending(0, 'auto');
+        }
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            return $this->emptyStats();
+        }
+        try {
+            return $this->enqueueCollectionPending(0, 'auto');
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
     public function loop(): void
     {
         while (true) {
             try {
                 $now = time();
                 if ($this->lastCollectionRunAt <= 0 || $now - $this->lastCollectionRunAt >= $this->collectionIntervalSeconds()) {
-                    $enqueue = $this->enqueueCollectionPending(0, 'auto');
-                    $result = $this->processNext('collection');
                     $this->lastCollectionRunAt = $now;
-                    if ($result) {
+                    $this->recoverStaleActiveTasks();
+                    $this->recoverStaleProcessingQueues();
+                    $enqueue = $this->enqueueAutoWithLock();
+                    for ($i = 0; $i < self::PROCESS_BATCH_SIZE; $i++) {
+                        $result = $this->processNext('collection', false);
+                        if (!$result) {
+                            break;
+                        }
                         Log::info('Collection queue executed', $result + ['enqueue' => $this->loggableStats($enqueue)]);
                     }
                 }
             } catch (Throwable $e) {
+                $this->lastCollectionRunAt = time();
                 Log::error('Task queue worker failed: ' . $e->getMessage());
             }
             sleep(1);
+        }
+    }
+
+    private function staleTxTimeoutMinutes(): int
+    {
+        try {
+            $minutes = (int)SystemSetting::getValue('collection.tx_pending_timeout_minutes', '60');
+            return min(1440, max(5, $minutes));
+        } catch (Throwable) {
+            return 60;
         }
     }
 

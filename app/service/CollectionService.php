@@ -120,7 +120,7 @@ class CollectionService
 
     public function processAll(): array
     {
-        return (new TaskQueueService())->enqueueCollectionPending(0, 'manual');
+        return (new TaskQueueService())->enqueueAllManual();
     }
 
     public function processSingle(int $id): array
@@ -311,6 +311,7 @@ class CollectionService
         if (!$receipt) {
             return ['task_id' => $task['id'], 'ok' => true, 'status' => 'gas_funding', 'note' => '等待交易回执'];
         }
+        CollectionTask::touchTxProgress((int)$task['id']);
 
         $status = strtolower((string)($receipt['status'] ?? '0x0'));
         if ($status !== '0x1') {
