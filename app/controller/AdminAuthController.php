@@ -11,7 +11,7 @@ class AdminAuthController extends BaseController
     public function login(Request $request)
     {
         try {
-            $admin = (new AdminAuthService())->login($this->input($request), $request->getRealIp(false));
+            $admin = (new AdminAuthService())->login($this->input($request), $this->clientIp($request));
             $request->session()->set('admin_user_id', (int)$admin['id']);
             $request->session()->set('admin_username', (string)$admin['username']);
             return $this->ok($admin, '登录成功');
