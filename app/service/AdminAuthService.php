@@ -102,7 +102,19 @@ class AdminAuthService
         }
 
         $hash = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => 12]);
-        return AdminUser::updatePasswordHash((int)$admin['id'], $hash);
+        $updated = AdminUser::updatePasswordHash((int)$admin['id'], $hash);
+        // Clearing the forced-rotation flag lifts the default-password lockout.
+        AdminUser::clearMustChangePassword((int)$admin['id']);
+        return $updated;
+    }
+
+    public function requiresPasswordChange(int $adminId): bool
+    {
+        if ($adminId <= 0) {
+            return false;
+        }
+        $admin = AdminUser::findActiveById($adminId);
+        return $admin ? (bool)(int)($admin['must_change_password'] ?? 0) : false;
     }
 
     private function requireCurrentAdmin(int $adminId): array
@@ -120,6 +132,9 @@ class AdminAuthService
     private function safeAdmin(array $admin): array
     {
         unset($admin['password_hash']);
+        if (array_key_exists('must_change_password', $admin)) {
+            $admin['must_change_password'] = (int)$admin['must_change_password'];
+        }
         return $admin;
     }
 

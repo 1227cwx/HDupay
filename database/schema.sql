@@ -472,6 +472,7 @@ CREATE TABLE IF NOT EXISTS `admin_users` (
   `password_hash` varchar(255) NOT NULL,
   `nickname` varchar(128) NOT NULL DEFAULT '',
   `status` varchar(32) NOT NULL DEFAULT 'active',
+  `must_change_password` tinyint(1) NOT NULL DEFAULT 0,
   `last_login_at` datetime NULL,
   `created_at` datetime NOT NULL,
   `updated_at` datetime NOT NULL,
@@ -577,5 +578,5 @@ INSERT INTO `fiat_exchange_rates` (`token_code`, `coingecko_id`, `fiat_currency`
 ('USDT', 'tether', 'SGD', 0.00000000000000000000, 1, 'coingecko', NULL, 'pending', '', NULL, NOW(), NOW())
 ON DUPLICATE KEY UPDATE `coingecko_id`=VALUES(`coingecko_id`), `provider`=VALUES(`provider`), `updated_at`=NOW();
 
-INSERT IGNORE INTO `admin_users` (`username`, `password_hash`, `nickname`, `status`, `created_at`, `updated_at`) VALUES
-('admin', '$2y$12$m3h/OgYsAFMIJB70Dgqsk.ivasPQlN5czHTa.MnT5ybzVd6SaVufm', '超级管理员', 'active', NOW(), NOW());
+INSERT IGNORE INTO `admin_users` (`username`, `password_hash`, `nickname`, `status`, `must_change_password`, `created_at`, `updated_at`) VALUES
+('admin', '$2y$12$m3h/OgYsAFMIJB70Dgqsk.ivasPQlN5czHTa.MnT5ybzVd6SaVufm', '超级管理员', 'active', 1, NOW(), NOW());
