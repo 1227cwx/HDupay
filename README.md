@@ -3,7 +3,7 @@
 English | [简体中文](README.zh-CN.md)
 
 > **This project is intended solely for developers learning about blockchain, HD wallets, EVM stablecoin payment collection, and Webman application development.**
-> This open-source project does not constitute investment advice, payment licensing advice, financial business advice, or a guarantee of production security. Users bear full responsibility for any deployment, modification, derivative development, payment collection, transfers, fund sweeping, third-party integration, or other use of this project. Its authors, maintainers, and contributors accept no responsibility for such activities.
+> This source-available project does not constitute investment advice, payment licensing advice, financial business advice, or a guarantee of production security. Users bear full responsibility for any deployment, modification, derivative development, payment collection, transfers, fund sweeping, third-party integration, or other use of this project. Its authors, maintainers, and contributors accept no responsibility for such activities.
 > Do not use this project for illegal or non-compliant purposes. Before handling real assets, complete code audits, security hardening, permission isolation, private-key management, risk and compliance reviews, and thorough testing with small amounts.
 
 ---
@@ -19,7 +19,7 @@ English | [简体中文](README.zh-CN.md)
   <img src="https://img.shields.io/badge/MySQL-5.7%2B-4479A1?style=for-the-badge&logo=mysql&logoColor=white" />
 </p>
 
-**HDupay** is an open-source example platform for cryptocurrency stablecoin payment collection, built with **Webman + Vue3 + Naive UI**. It demonstrates:
+**HDupay** is a source-available example platform for cryptocurrency stablecoin payment collection, built with **Webman + Vue3 + Naive UI**. It demonstrates:
 
 - 🧠 Mnemonic-based HD wallet architecture
 - 🔗 Payment address derivation across multiple EVM networks
@@ -619,11 +619,9 @@ Check the following:
 
 ## 📜 License
 
-This project is released under an open-source license. See the project root for details:
+This project is released under the **MIT + NO CLAUDE License (MITNC-1.0)** (`LicenseRef-MITNC-1.0`). See the [LICENSE](LICENSE) file for the full terms.
 
-```text
-LICENSE
-```
+MITNC-1.0 is a source-available license, not an OSI-approved open-source license. It provides MIT-style permissions to all parties except Anthropic, PBC and its affiliates, personnel acting on their behalf, and Anthropic-controlled automated systems, models, products, or services (including Claude), which are excluded from all rights to use the work.
 
 ---
 
@@ -645,5 +643,5 @@ Remember: **Moving from a learning environment to production still requires subs
 
 ## 🌐 Community
 
-This open-source project is linked with and recognizes the [LINUX DO](https://linux.do) community.
+This source-available project is linked with and recognizes the [LINUX DO](https://linux.do) community.
 

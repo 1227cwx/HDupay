@@ -3,7 +3,7 @@
 [English](README.md) | 简体中文
 
 > **本项目仅用于开发者学习区块链、HD 钱包、EVM 稳定币收款与 Webman 项目开发实践。**  
-> 本开源项目不构成任何投资建议、支付牌照建议、金融业务建议或生产环境安全承诺。使用者基于本项目进行部署、改造、二次开发、收款、转账、归集、对接第三方系统等任何行为，均由使用者自行承担全部责任，与本项目作者、维护者及贡献者无关。
+> 本项目不构成任何投资建议、支付牌照建议、金融业务建议或生产环境安全承诺。使用者基于本项目进行部署、改造、二次开发、收款、转账、归集、对接第三方系统等任何行为，均由使用者自行承担全部责任，与本项目作者、维护者及贡献者无关。
 > 请勿将本项目用于任何违法违规用途。涉及真实资产前，请务必完成代码审计、安全加固、权限隔离、私钥管理、风控合规与小额充分测试。
 
 ---
@@ -19,7 +19,7 @@
   <img src="https://img.shields.io/badge/MySQL-5.7%2B-4479A1?style=for-the-badge&logo=mysql&logoColor=white" />
 </p>
 
-**HDupay** 是一个基于 **Webman + Vue3 + Naive UI** 的开源加密货币稳定币收款平台示例项目，核心目标是演示：
+**HDupay** 是一个基于 **Webman + Vue3 + Naive UI** 的源码可用（Source Available）加密货币稳定币收款平台示例项目，核心目标是演示：
 
 - 🧠 基于助记词的 HD 钱包体系
 - 🔗 EVM 多网络收款地址派生
@@ -619,11 +619,9 @@ npm run build
 
 ## 📜 License
 
-本项目基于开源协议发布，具体请查看项目根目录：
+本项目基于 **MIT + NO CLAUDE License（MITNC-1.0）**（`LicenseRef-MITNC-1.0`）发布，完整条款请查看根目录的 [LICENSE](LICENSE) 文件。
 
-```text
-LICENSE
-```
+MITNC-1.0 属于源码可用（Source Available）许可证，不是 OSI 认可的开源许可证。除 Anthropic, PBC 及其关联方、代表其行事的人员，以及由其控制或运营的自动化系统、模型、产品或服务（包括 Claude）外，其他主体均获得类似 MIT 的广泛使用、修改和分发许可。
 
 ---
 
@@ -645,5 +643,5 @@ LICENSE
 
 ## 🌐 Community
 
-This open-source project is linked with and recognizes the [LINUX DO](https://linux.do) community.
+This source-available project is linked with and recognizes the [LINUX DO](https://linux.do) community.
 
