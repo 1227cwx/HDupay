@@ -186,7 +186,8 @@ class EasyPayService
         $params = $this->callbackParams($client, $epayOrder, $secret);
 
         try {
-            $response = $this->httpClient()->post($notifyUrl, [
+            $pin = (new UrlSecurityService())->pinnedCurlOptions($notifyUrl, '异步回调地址');
+            $response = $this->httpClient()->post($notifyUrl, $pin + [
                 'http_errors' => false,
                 'allow_redirects' => false,
                 'timeout' => 10,

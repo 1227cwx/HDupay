@@ -27,6 +27,61 @@ class UrlSecurityService
         }
     }
 
+    /**
+     * Re-validate the URL host and return Guzzle options that pin the
+     * connection to the validated public IP (CURLOPT_RESOLVE).
+     *
+     * normalizeRequired()/normalizeOptional() validate only at save/submit time
+     * and return the URL string with the hostname intact, so the HTTP client
+     * re-resolves the name at send time — a DNS-rebinding / TOCTOU window
+     * (CWE-367 / CWE-918). Call this immediately before the request and spread
+     * the result into the client options; it throws if the host now resolves to
+     * a private/reserved address, so the delivery fails closed.
+     *
+     * Effective with curl-based Guzzle handlers (the default under workerman).
+     * A literal-IP host has no DNS step to rebind and returns [].
+     */
+    public function pinnedCurlOptions(string $url, string $label = '回调地址'): array
+    {
+        $host = strtolower(trim((string)parse_url($url, PHP_URL_HOST)));
+        $bareHost = trim($host, '[]');
+        if ($bareHost === '') {
+            throw new InvalidArgumentException($label . '缺少域名或 IP');
+        }
+
+        // Re-validate at send time (resolves the host and rejects private/reserved IPs).
+        $this->assertPublicHost($host, $label);
+
+        // Literal IP host: no DNS step to rebind, already validated above.
+        if (filter_var($bareHost, FILTER_VALIDATE_IP)) {
+            return [];
+        }
+
+        $ips = $this->resolveHostIps($bareHost);
+        if (!$ips) {
+            throw new InvalidArgumentException($label . '域名无法解析');
+        }
+        foreach ($ips as $ip) {
+            if (!$this->isPublicIp($ip)) {
+                throw new InvalidArgumentException($label . '解析到了本机或内网地址');
+            }
+        }
+
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        $port = (int)(parse_url($url, PHP_URL_PORT) ?: ($scheme === 'https' ? 443 : 80));
+
+        // Pin to a validated public IP (prefer IPv4 for widest curl support).
+        $pinIp = $ips[0];
+        foreach ($ips as $ip) {
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $pinIp = $ip;
+                break;
+            }
+        }
+
+        return ['curl' => [CURLOPT_RESOLVE => [$bareHost . ':' . $port . ':' . $pinIp]]];
+    }
+
     private function normalize(string $url, string $label, bool $required): string
     {
         $url = trim($url);

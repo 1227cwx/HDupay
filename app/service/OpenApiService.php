@@ -253,7 +253,8 @@ class OpenApiService
         ]);
 
         try {
-            $response = $this->httpClient()->post($callbackUrl, [
+            $pin = (new UrlSecurityService())->pinnedCurlOptions($callbackUrl, '回调地址');
+            $response = $this->httpClient()->post($callbackUrl, $pin + [
                 'http_errors' => false,
                 'allow_redirects' => false,
                 'timeout' => 10,
