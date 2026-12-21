@@ -11,6 +11,7 @@ class AdminUser extends BaseModel
         'password_hash',
         'nickname',
         'status',
+        'must_change_password',
         'last_login_at',
         'created_at',
         'updated_at',
@@ -58,5 +59,10 @@ class AdminUser extends BaseModel
     public static function updatePasswordHash(int $id, string $passwordHash): bool
     {
         return self::updateById($id, ['password_hash' => $passwordHash]);
+    }
+
+    public static function clearMustChangePassword(int $id): bool
+    {
+        return self::updateById($id, ['must_change_password' => 0]);
     }
 }
