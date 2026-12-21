@@ -14,7 +14,7 @@ class DepositController extends BaseController
         try {
             $input = $this->input($request);
             $input['source'] = 'frontend';
-            $input['source_ip'] = $request->getRealIp(false);
+            $input['source_ip'] = $this->clientIp($request);
             $input['base_url'] = $this->publicBaseUrl($request);
             return $this->ok((new DepositService())->create($input));
         } catch (Throwable $e) {

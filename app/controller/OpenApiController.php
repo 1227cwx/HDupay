@@ -11,7 +11,7 @@ class OpenApiController extends BaseController
     public function networks(Request $request)
     {
         try {
-            return $this->ok((new OpenApiService())->networks($this->apiInput($request), $request->getRealIp(false)));
+            return $this->ok((new OpenApiService())->networks($this->apiInput($request), $this->clientIp($request)));
         } catch (Throwable $e) {
             return $this->fail($e);
         }
@@ -20,7 +20,7 @@ class OpenApiController extends BaseController
     public function createOrder(Request $request)
     {
         try {
-            return $this->ok((new OpenApiService())->createOrder($this->apiInput($request), $request->getRealIp(false), $this->publicBaseUrl($request)));
+            return $this->ok((new OpenApiService())->createOrder($this->apiInput($request), $this->clientIp($request), $this->publicBaseUrl($request)));
         } catch (Throwable $e) {
             return $this->fail($e);
         }
@@ -29,7 +29,7 @@ class OpenApiController extends BaseController
     public function orderStatus(Request $request)
     {
         try {
-            return $this->ok((new OpenApiService())->orderStatus($this->apiInput($request), $request->getRealIp(false), $this->publicBaseUrl($request)));
+            return $this->ok((new OpenApiService())->orderStatus($this->apiInput($request), $this->clientIp($request), $this->publicBaseUrl($request)));
         } catch (Throwable $e) {
             return $this->fail($e);
         }

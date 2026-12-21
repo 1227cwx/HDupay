@@ -32,6 +32,22 @@ abstract class BaseController
         );
     }
 
+    /**
+     * Resolve the client IP using webman's safe mode.
+     *
+     * Safe mode only honours forwarded headers (X-Forwarded-For / X-Real-IP)
+     * when the socket peer is a trusted intranet address (i.e. a reverse proxy).
+     * Passing false here previously trusted those client-controlled headers
+     * unconditionally, so any caller could spoof their source IP — which
+     * defeated controls keyed on the IP (login lockout, OpenAPI IP whitelist)
+     * and poisoned the stored source_ip. Deployments behind a proxy should set
+     * a trustworthy X-Real-IP (e.g. nginx `proxy_set_header X-Real-IP $remote_addr;`).
+     */
+    protected function clientIp(Request $request): string
+    {
+        return (string)$request->getRealIp();
+    }
+
     protected function ok(mixed $data = [], string $msg = '成功')
     {
         return json(['code' => 0, 'msg' => $msg, 'data' => $data]);

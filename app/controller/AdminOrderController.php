@@ -48,7 +48,7 @@ class AdminOrderController extends BaseController
         try {
             $input = $this->input($request);
             $input['source'] = 'admin';
-            $input['source_ip'] = $request->getRealIp(false);
+            $input['source_ip'] = $this->clientIp($request);
             return $this->ok((new DepositService())->create($input), '订单创建成功');
         } catch (Throwable $e) {
             return $this->fail($e);
